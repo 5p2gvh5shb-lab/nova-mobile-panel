@@ -1,131 +1,569 @@
+
+
 <!DOCTYPE html>
+
 <html lang="tr">
+
 <head>
+
 <meta charset="UTF-8">
+
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NOVA Mobil Panel</title>
+
+<title>NOVA - Demo Trading</title>
+
 <style>
-body{margin:0;background:#0b1118;color:white;font-family:Arial;padding:22px}
+
+*{box-sizing:border-box}
+
+body{margin:0;padding:18px;background:#0b1118;color:white;font-family:Arial}
+
 h1{color:#55dfb6;letter-spacing:4px}
-.card{background:#172632;border:1px solid #304454;border-radius:18px;padding:18px;margin:15px 0}
-.price{font-size:22px;font-weight:bold}
-button{background:#55dfb6;color:#062019;border:0;border-radius:12px;padding:15px;width:100%;font-weight:bold;font-size:16px}
+
+.card{background:#172632;border:1px solid #304454;border-radius:18px;padding:18px;margin:14px 0}
+
 small{color:#9aabba}
+
+.price{font-size:22px;font-weight:bold}
+
+button{background:#55dfb6;color:#062019;border:0;border-radius:12px;padding:15px;width:100%;font-weight:bold;font-size:16px}
+
+input{width:100%;padding:13px;margin:10px 0;background:#0b1118;color:white;border:1px solid #405466;border-radius:10px;font-size:17px}
+
+.green{color:#55dfb6}.red{color:#ff7777}
+
+.item{border-bottom:1px solid #304454;padding:10px 0}
+
 </style>
+
 </head>
+
 <body>
+
 <h1>✦ NOVA</h1>
+
 <small>SMART DEMO TRADING · PAPER MODE</small>
 
 <div class="card">
-<small>Sanal başlangıç bakiyesi</small>
-<h2>10.000,00 TL</h2>
-<small>Gerçek emirler kapalı</small>
+
+<small>Sanal toplam portföy</small>
+
+<h2 id="total">10.000,00 TL</h2>
+
+<div>Nakit: <b id="cash">10.000,00 TL</b></div>
+
+<div>Toplam kâr/zarar: <b id="pnl">0,00 TL</b></div>
+
+<small>Gerçek emirler kapalıdır.</small>
+
 </div>
 
 <div class="card">
-<h3>BTC / USDT</h3>
-<div class="price" id="btc">Yükleniyor...</div>
-</div>
-<div class="card">
-<h3>ETH / USDT</h3>
-<div class="price" id="eth">Yükleniyor...</div>
-</div>
-<div class="card">
-<h3>BNB / USDT</h3>
-<div class="price" id="bnb">Yükleniyor...</div>
+
+<h3>Kur ayarı</h3>
+
+<label>1 USDT kaç TL?</label>
+
+<input id="fx" type="number" min="1" step="0.01" placeholder="Güncel kuru gir">
+
+<small>Demo hesaplaması için güncel kuru kendin girip güncellemelisin.</small>
+
 </div>
 
-<button onclick="yenile()">PİYASA VERİLERİNİ YENİLE</button>
+<div class="card">
+
+<h3>Piyasa fiyatları</h3>
+
+<div class="item">BTC / USDT: <b id="btc">Yükleniyor...</b></div>
+
+<div class="item">ETH / USDT: <b id="eth">Yükleniyor...</b></div>
+
+<div class="item">BNB / USDT: <b id="bnb">Yükleniyor...</b></div>
+
+</div>
+
+<button onclick="baslat()">DEMO MOTORUNU BAŞLAT</button>
+
+<button style="margin-top:10px;background:#304454;color:white" onclick="yenile()">PİYASA VERİLERİNİ YENİLE</button>
 
 <div class="card">
-<h3>Demo strateji</h3>
-<p>İşlem: Tam otomatik demo (planlanan)</p>
-<p>Risk: Dengeli</p>
-<p>Analiz: Saatlik</p>
+
+<h3>🧠 NOVA Otomatik Analiz</h3>
+
+<div id="status">Motor henüz başlatılmadı.</div>
+
+<div id="signals"></div>
+
+<small>Analiz: 1 saatlik mumlar · Kontrol: 5 dakikada bir</small>
+
+</div>
+
+<div class="card">
+
+<h3>📊 Açık Pozisyonlar</h3>
+
+<div id="positions">Henüz açık pozisyon yok.</div>
+
+</div>
+
+<div class="card">
+
+<h3>📜 İşlem Geçmişi</h3>
+
+<div id="history">Henüz işlem yapılmadı.</div>
+
+</div>
+
+<div class="card">
+
+<h3>⚙️ Demo Ayarları</h3>
+
+<p>Strateji: SMA 9 / SMA 21</p>
+
+<p>İşlem büyüklüğü: Nakit bakiyenin %20'si</p>
+
+<p>Stop-loss: %2</p>
+
+<p>Kâr alma: %4</p>
+
+<p>Komisyon varsayımı: İşlem başına %0,1</p>
+
 <p>Kaldıraç: Kapalı</p>
+
 </div>
 
 <script>
-async function fiyat(symbol,id){
-try{
-let r=await fetch("https://api.binance.com/api/v3/ticker/price?symbol="+symbol);
-let d=await r.json();
-document.getElementById(id).textContent=
-Number(d.price).toLocaleString("en-US")+" USDT";
-}catch(e){
-document.getElementById(id).textContent="Veri alınamadı";
-}}
-function yenile(){
-fiyat("BTCUSDT","btc");
-fiyat("ETHUSDT","eth");
-fiyat("BNBUSDT","bnb");
+
+const baslangic=10000;
+
+const komisyon=0.001;
+
+const stop=0.02;
+
+const hedef=0.04;
+
+const semboller=[
+
+ {s:"BTCUSDT",id:"btc",ad:"BTC"},
+
+ {s:"ETHUSDT",id:"eth",ad:"ETH"},
+
+ {s:"BNBUSDT",id:"bnb",ad:"BNB"}
+
+];
+
+let durum=JSON.parse(localStorage.getItem("novaDemo")||"null")||{
+
+ cash:baslangic,
+
+ positions:{},
+
+ history:[],
+
+ lastCandle:{},
+
+ running:false
+
+};
+
+let fiyatlar={};
+
+function kaydet(){
+
+ localStorage.setItem("novaDemo",JSON.stringify(durum));
+
 }
-yenile();
-  setInterval(yenile, 60000);  // NOVA - Saatlik demo analiz motoru
-const analizPanel = document.createElement("div");
-analizPanel.className = "card";
-analizPanel.innerHTML = `
-  <h3>🧠 NOVA Saatlik Analiz</h3>
-  <p>Strateji: SMA 9 / SMA 21</p>
-  <div id="analizSonuclari">Analiz başlatılıyor...</div>
-  <small>Bu bölüm sinyal üretir; gerçek emir göndermez.</small>
-`;
-document.body.appendChild(analizPanel);
 
-async function analizEt(symbol, ad) {
-  const alan = document.getElementById("analizSonuclari");
-  try {
-    const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=1h&limit=30`;
-    const cevap = await fetch(url);
-    if (!cevap.ok) throw new Error("Veri alınamadı");
+function para(n){
 
-    const mumlar = await cevap.json();
-    const kapanislar = mumlar.slice(0, -1).map(m => Number(m[4]));
+ return Number(n).toLocaleString("tr-TR",{
 
-    function ortalama(dizi, baslangic, uzunluk) {
-      const parca = dizi.slice(baslangic, baslangic + uzunluk);
-      return parca.reduce((a, b) => a + b, 0) / uzunluk;
-    }
+  minimumFractionDigits:2,
 
-    const son = kapanislar.length - 1;
-    const onceki = son - 1;
+  maximumFractionDigits:2
 
-    const kisaSon = ortalama(kapanislar, son - 8, 9);
-    const uzunSon = ortalama(kapanislar, son - 20, 21);
-    const kisaOnce = ortalama(kapanislar, onceki - 8, 9);
-    const uzunOnce = ortalama(kapanislar, onceki - 20, 21);
+ })+" TL";
 
-    let sinyal = "BEKLE";
-    if (kisaOnce <= uzunOnce && kisaSon > uzunSon) {
-      sinyal = "ALIM SİNYALİ";
-    } else if (kisaOnce >= uzunOnce && kisaSon < uzunSon) {
-      sinyal = "SATIŞ SİNYALİ";
-    }
+}
 
-    const satir = document.createElement("p");
-    satir.textContent = `${ad}: ${sinyal}`;
-    const eski = document.getElementById("sonuc-" + symbol);
-    if (eski) eski.remove();
-    satir.id = "sonuc-" + symbol;
-    alan.appendChild(satir);
+function kur(){
 
-  } catch (hata) {
-    const satir = document.createElement("p");
-    satir.textContent = `${ad}: Veri alınamadı`;
-    alan.appendChild(satir);
+ return Number(document.getElementById("fx").value);
+
+}
+
+function goruntule(){
+
+ const rate=kur();
+
+ let portfoy=durum.cash;
+
+ if(rate>0){
+
+  for(const x of semboller){
+
+   const p=durum.positions[x.s];
+
+   if(p && fiyatlar[x.s]){
+
+    portfoy+=p.qty*fiyatlar[x.s]*rate;
+
+   }
+
   }
+
+ }
+
+ document.getElementById("cash").textContent=para(durum.cash);
+
+ document.getElementById("total").textContent=para(portfoy);
+
+ const pnl=portfoy-baslangic;
+
+ const pnlEl=document.getElementById("pnl");
+
+ pnlEl.textContent=para(pnl);
+
+ pnlEl.className=pnl>=0?"green":"red";
+
+ const pos=document.getElementById("positions");
+
+ pos.innerHTML="";
+
+ let adet=0;
+
+ for(const x of semboller){
+
+  const p=durum.positions[x.s];
+
+  if(!p)continue;
+
+  adet++;
+
+  const deger=p.qty*(fiyatlar[x.s]||p.entry)*rate;
+
+  pos.innerHTML+=`<div class="item">
+
+   <b>${x.ad}</b><br>
+
+   Miktar: ${p.qty.toFixed(6)}<br>
+
+   Alış: ${para(p.entry*rate)}<br>
+
+   Güncel değer: ${para(deger)}
+
+  </div>`;
+
+ }
+
+ if(!adet)pos.textContent="Henüz açık pozisyon yok.";
+
+ const hist=document.getElementById("history");
+
+ hist.innerHTML=durum.history.slice(-15).reverse().map(h=>
+
+  `<div class="item">${h.time}<br><b>${h.text}</b></div>`
+
+ ).join("")||"Henüz işlem yapılmadı.";
+
 }
 
-async function analizleriYenile() {
-  document.getElementById("analizSonuclari").innerHTML = "";
-  await analizEt("BTCUSDT", "BTC");
-  await analizEt("ETHUSDT", "ETH");
-  await analizEt("BNBUSDT", "BNB");
+function kayit(metin){
+
+ durum.history.push({
+
+  time:new Date().toLocaleString("tr-TR"),
+
+  text:metin
+
+ });
+
+ durum.history=durum.history.slice(-100);
+
+ kaydet();
+
+ goruntule();
+
 }
 
-analizleriYenile();
-setInterval(analizleriYenile, 300000);
+async function fiyatYukle(x){
+
+ const r=await fetch("https://api.binance.com/api/v3/ticker/price?symbol="+x.s);
+
+ if(!r.ok)throw Error("Fiyat alınamadı");
+
+ const d=await r.json();
+
+ fiyatlar[x.s]=Number(d.price);
+
+ document.getElementById(x.id).textContent=
+
+  fiyatlar[x.s].toLocaleString("en-US")+" USDT";
+
+}
+
+async function analiz(x){
+
+ const r=await fetch(
+
+  "https://api.binance.com/api/v3/klines?symbol="+x.s+"&interval=1h&limit=30"
+
+ );
+
+ if(!r.ok)throw Error("Mum verisi alınamadı");
+
+ const mumlar=await r.json();
+
+ const kapanis=mumlar.slice(0,-1).map(m=>Number(m[4]));
+
+ const zaman=mumlar[mumlar.length-2][0];
+
+ function sma(arr,n){
+
+  return arr.slice(-n).reduce((a,b)=>a+b,0)/n;
+
+ }
+
+ const onceki=kapanis.slice(0,-1);
+
+ const onceKisa=sma(onceki.slice(-9),9);
+
+ const onceUzun=sma(onceki.slice(-21),21);
+
+ const sonKisa=sma(kapanis.slice(-9),9);
+
+ const sonUzun=sma(kapanis.slice(-21),21);
+
+ let sinyal="BEKLE";
+
+ if(onceKisa<=onceUzun && sonKisa>sonUzun)sinyal="AL";
+
+ if(onceKisa>=onceUzun && sonKisa<sonUzun)sinyal="SAT";
+
+ return {sinyal,zaman};
+
+}
+
+function al(x){
+
+ const rate=kur();
+
+ if(!(rate>0))return;
+
+ if(durum.positions[x.s])return;
+
+ const butce=durum.cash*0.20;
+
+ if(butce<100)return;
+
+ const fiyat=fiyatlar[x.s];
+
+ if(!fiyat)return;
+
+ const harcanan=butce/(1+komisyon);
+
+ const qty=harcanan/(fiyat*rate);
+
+ const fee=harcanan*komisyon;
+
+ const toplam=harcanan+fee;
+
+ if(toplam>durum.cash)return;
+
+ durum.cash-=toplam;
+
+ durum.positions[x.s]={
+
+  qty:qty,
+
+  entry:fiyat,
+
+  entryCost:toplam
+
+ };
+
+ kayit(x.ad+" sanal ALIM · "+para(toplam));
+
+}
+
+function sat(x,neden){
+
+ const p=durum.positions[x.s];
+
+ const rate=kur();
+
+ if(!p || !(rate>0))return;
+
+ const gelir=p.qty*fiyatlar[x.s]*rate*(1-komisyon);
+
+ const kar=gelir-p.entryCost;
+
+ durum.cash+=gelir;
+
+ delete durum.positions[x.s];
+
+ kayit(x.ad+" sanal SATIŞ · "+neden+
+
+  " · Sonuç: "+para(kar));
+
+}
+
+async function kontrol(){
+
+ if(!durum.running)return;
+
+ const rate=kur();
+
+ if(!(rate>0)){
+
+  document.getElementById("status").textContent=
+
+   "Önce güncel USDT/TL kurunu gir.";
+
+  return;
+
+ }
+
+ document.getElementById("status").textContent=
+
+  "Piyasa analiz ediliyor...";
+
+ for(const x of semboller){
+
+  try{
+
+   await fiyatYukle(x);
+
+   const p=durum.positions[x.s];
+
+   if(p){
+
+    const degisim=fiyatlar[x.s]/p.entry-1;
+
+    if(degisim<=-stop){
+
+     sat(x,"Stop-loss");
+
+     continue;
+
+    }
+
+    if(degisim>=hedef){
+
+     sat(x,"Kâr alma");
+
+     continue;
+
+    }
+
+   }
+
+   const sonuc=await analiz(x);
+
+   const alan=document.getElementById("signals");
+
+   const eski=document.getElementById("sig-"+x.s);
+
+   if(eski)eski.remove();
+
+   const satir=document.createElement("p");
+
+   satir.id="sig-"+x.s;
+
+   satir.textContent=x.ad+": "+sonuc.sinyal;
+
+   alan.appendChild(satir);
+
+   if(durum.lastCandle[x.s]!==sonuc.zaman){
+
+    durum.lastCandle[x.s]=sonuc.zaman;
+
+    if(sonuc.sinyal==="AL")al(x);
+
+    if(sonuc.sinyal==="SAT")sat(x,"SMA satış sinyali");
+
+    kaydet();
+
+   }
+
+  }catch(e){
+
+   document.getElementById("status").textContent=
+
+    x.ad+": Veri alınamadı. Yeniden denenecek.";
+
+  }
+
+ }
+
+ document.getElementById("status").textContent=
+
+  "Demo motoru çalışıyor · Son kontrol: "+
+
+  new Date().toLocaleTimeString("tr-TR");
+
+ kaydet();
+
+ goruntule();
+
+}
+
+let zamanlayici=null;
+
+function baslat(){
+
+ if(!(kur()>0)){
+
+  alert("Önce güncel USDT/TL kurunu gir.");
+
+  return;
+
+ }
+
+ durum.running=true;
+
+ kaydet();
+
+ kontrol();
+
+ if(zamanlayici)clearInterval(zamanlayici);
+
+ zamanlayici=setInterval(kontrol,300000);
+
+ document.getElementById("status").textContent="Demo motoru başlatıldı.";
+
+}
+
+async function yenile(){
+
+ for(const x of semboller){
+
+  try{await fiyatYukle(x)}catch(e){
+
+   document.getElementById(x.id).textContent="Veri alınamadı";
+
+  }
+
+ }
+
+ goruntule();
+
+}
+
+document.getElementById("fx").addEventListener("change",goruntule);
+
+yenile();
+
+goruntule();
+
+if(durum.running){
+
+ baslat();
+
+}
+
 </script>
+
 </body>
+
 </html>
