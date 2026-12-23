@@ -62,7 +62,70 @@ fiyat("ETHUSDT","eth");
 fiyat("BNBUSDT","bnb");
 }
 yenile();
-  setInterval(yenile, 60000);  
+  setInterval(yenile, 60000);  // NOVA - Saatlik demo analiz motoru
+const analizPanel = document.createElement("div");
+analizPanel.className = "card";
+analizPanel.innerHTML = `
+  <h3>🧠 NOVA Saatlik Analiz</h3>
+  <p>Strateji: SMA 9 / SMA 21</p>
+  <div id="analizSonuclari">Analiz başlatılıyor...</div>
+  <small>Bu bölüm sinyal üretir; gerçek emir göndermez.</small>
+`;
+document.body.appendChild(analizPanel);
+
+async function analizEt(symbol, ad) {
+  const alan = document.getElementById("analizSonuclari");
+  try {
+    const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=1h&limit=30`;
+    const cevap = await fetch(url);
+    if (!cevap.ok) throw new Error("Veri alınamadı");
+
+    const mumlar = await cevap.json();
+    const kapanislar = mumlar.slice(0, -1).map(m => Number(m[4]));
+
+    function ortalama(dizi, baslangic, uzunluk) {
+      const parca = dizi.slice(baslangic, baslangic + uzunluk);
+      return parca.reduce((a, b) => a + b, 0) / uzunluk;
+    }
+
+    const son = kapanislar.length - 1;
+    const onceki = son - 1;
+
+    const kisaSon = ortalama(kapanislar, son - 8, 9);
+    const uzunSon = ortalama(kapanislar, son - 20, 21);
+    const kisaOnce = ortalama(kapanislar, onceki - 8, 9);
+    const uzunOnce = ortalama(kapanislar, onceki - 20, 21);
+
+    let sinyal = "BEKLE";
+    if (kisaOnce <= uzunOnce && kisaSon > uzunSon) {
+      sinyal = "ALIM SİNYALİ";
+    } else if (kisaOnce >= uzunOnce && kisaSon < uzunSon) {
+      sinyal = "SATIŞ SİNYALİ";
+    }
+
+    const satir = document.createElement("p");
+    satir.textContent = `${ad}: ${sinyal}`;
+    const eski = document.getElementById("sonuc-" + symbol);
+    if (eski) eski.remove();
+    satir.id = "sonuc-" + symbol;
+    alan.appendChild(satir);
+
+  } catch (hata) {
+    const satir = document.createElement("p");
+    satir.textContent = `${ad}: Veri alınamadı`;
+    alan.appendChild(satir);
+  }
+}
+
+async function analizleriYenile() {
+  document.getElementById("analizSonuclari").innerHTML = "";
+  await analizEt("BTCUSDT", "BTC");
+  await analizEt("ETHUSDT", "ETH");
+  await analizEt("BNBUSDT", "BNB");
+}
+
+analizleriYenile();
+setInterval(analizleriYenile, 300000);
 </script>
 </body>
 </html>
